@@ -132,15 +132,15 @@
             </div>
 
             <div v-if="mode === 'register'" class="space-y-1.5">
-              <label for="auth-role" class="block text-sm font-semibold text-[#333333]">Rol de la cuenta</label>
-              <select
-                id="auth-role"
-                v-model="selectedRole"
-                class="am-input-pill w-full px-4 py-3 text-sm text-[#333333] bg-white"
-              >
-                <option value="teacher">Docente (Cursos y preguntas)</option>
-                <option value="student">Estudiante (Catálogo y exámenes)</option>
-              </select>
+              <label for="teacher-invite" class="block text-sm font-semibold text-[#333333]">Código de invitación docente (opcional)</label>
+              <input
+                id="teacher-invite"
+                v-model="inviteCode"
+                type="text"
+                autocomplete="off"
+                placeholder="Déjalo vacío para cuenta de estudiante"
+                class="am-input-pill w-full px-4 py-3 text-sm text-[#333333] placeholder:text-[#686869]/70"
+              />
             </div>
           </div>
 
@@ -159,17 +159,41 @@
 
             <button
               type="button"
-              class="w-full py-2.5 px-6 rounded-[20px] bg-[#f4f7fe] text-[#333333] text-sm font-semibold hover:bg-[#e6e7e9] transition-all active:scale-[0.98] cursor-pointer"
+              class="w-full min-h-[44px] py-2.5 px-6 rounded-[20px] bg-[#f4f7fe] text-[#333333] text-sm font-semibold hover:bg-[#e6e7e9] transition-all active:scale-[0.98] cursor-pointer"
               @click="switchMode(mode === 'login' ? 'register' : 'login')"
             >
               {{ mode === 'login' ? '¿No tienes cuenta? Regístrate' : 'Volver a Iniciar sesión' }}
             </button>
           </div>
         </form>
+
+        <div v-if="demoEnabled" class="pt-4 border-t border-[#e6e7e9] space-y-2.5">
+          <p class="text-xs font-semibold text-[#475569] text-center">
+            Acceso rápido de demostración (sin contraseña)
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              :disabled="authStore.loading"
+              class="min-h-[44px] px-4 py-2.5 rounded-[16px] border border-[#003770]/25 bg-[#003770]/5 text-[#003770] text-xs font-bold hover:bg-[#003770]/10 transition-colors cursor-pointer disabled:opacity-60"
+              @click="handleDemo('student')"
+            >
+              Probar demo (Estudiante)
+            </button>
+            <button
+              type="button"
+              :disabled="authStore.loading"
+              class="min-h-[44px] px-4 py-2.5 rounded-[16px] border border-[#007afc]/30 bg-[#007afc]/8 text-[#005bbd] text-xs font-bold hover:bg-[#007afc]/15 transition-colors cursor-pointer disabled:opacity-60"
+              @click="handleDemo('teacher')"
+            >
+              Probar demo (Docente)
+            </button>
+          </div>
+        </div>
       </div>
     </main>
 
-    <footer class="relative z-10 text-center text-xs text-[#686869]">
+    <footer class="relative z-10 text-center text-xs text-[#475569]">
       AulaMentor AI · Plataforma educativa con Firebase Auth y Firestore
     </footer>
   </div>
@@ -177,14 +201,16 @@
 
 <script setup lang="ts">
 const authStore = useAuthStore()
+const config = useRuntimeConfig().public
 const { soundEnabled, toggleSound, playClick, playSuccess, playError } = useUiSound()
 
 const mode = ref<'login' | 'register'>('login')
 const displayName = ref('')
 const email = ref('')
 const password = ref('')
-const selectedRole = ref<'teacher' | 'student'>('teacher')
+const inviteCode = ref('')
 const errorMsg = ref('')
+const demoEnabled = computed(() => String(config.demoMode).toLowerCase() === 'true')
 
 const switchMode = (nextMode: 'login' | 'register') => {
   playClick()
@@ -196,13 +222,25 @@ const redirectByRole = async () => {
   await navigateTo(authStore.isTeacher ? '/teacher/courses' : '/student/courses')
 }
 
+const handleDemo = async (role: 'student' | 'teacher') => {
+  errorMsg.value = ''
+  try {
+    await authStore.loginDemo(role)
+    playSuccess()
+    await redirectByRole()
+  } catch (err: unknown) {
+    playError()
+    errorMsg.value = extractApiError(err).message
+  }
+}
+
 const handleSubmit = async () => {
   errorMsg.value = ''
   try {
     if (mode.value === 'login') {
       await authStore.loginWithEmail(email.value, password.value)
     } else {
-      await authStore.registerWithEmail(email.value, password.value, displayName.value, selectedRole.value)
+      await authStore.registerWithEmail(email.value, password.value, displayName.value, inviteCode.value)
     }
     playSuccess()
     await redirectByRole()

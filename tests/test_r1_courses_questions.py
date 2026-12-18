@@ -1,4 +1,4 @@
-from tests.mentor_support import ADMIN, STUDENT, TEACHER, TEACHER_UID, course_payload, question_payload
+from tests.mentor_support import ADMIN, STUDENT, TEACHER, TEACHER_UID, course, course_payload, db, question_payload
 
 
 def test_teacher_lists_only_own_courses(client, course, db):

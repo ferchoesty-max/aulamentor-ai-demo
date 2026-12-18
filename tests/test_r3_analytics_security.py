@@ -4,7 +4,7 @@ import pytest
 
 from src.schemas.attempts import AttemptCreate
 from src.services import attempt_service
-from tests.mentor_support import ADMIN, STUDENT, TEACHER
+from tests.mentor_support import ADMIN, STUDENT, TEACHER, course, db
 
 OTHER_TEACHER = {"Authorization": "Bearer mock-teacher"}
 

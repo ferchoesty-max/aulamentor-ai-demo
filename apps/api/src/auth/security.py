@@ -1,3 +1,4 @@
+import logging
 import os
 from functools import wraps
 
@@ -8,20 +9,26 @@ from src.core.errors import ApiError
 from src.firebase.client import ensure_firebase
 from src.repositories.base import FirestoreRepository
 
+logger = logging.getLogger(__name__)
 users_repository = FirestoreRepository('users')
 
 PUBLIC_PATHS = {
     '/',
     '/health',
     '/api/v1/health',
-    '/api/v1/auth/register',
-    '/api/v1/auth/login'
+    '/api/v1/auth/demo',
 }
+
 
 def mock_auth_enabled() -> bool:
     if current_app.config.get('TESTING'):
         return True
     return os.getenv('ALLOW_MOCK_AUTH', '').strip().lower() in {'1', 'true', 'yes'}
+
+
+def demo_mode_enabled() -> bool:
+    return os.getenv('DEMO_MODE', '').strip().lower() in {'1', 'true', 'yes'}
+
 
 def authenticate_request():
     if request.method == 'OPTIONS' or request.path in PUBLIC_PATHS:
@@ -52,7 +59,8 @@ def authenticate_request():
         ensure_firebase()
         decoded = auth.verify_id_token(token, check_revoked=True, clock_skew_seconds=10)
     except Exception as exc:
-        raise ApiError('Token invalido o expirado', 401, 'UNAUTHENTICATED', {'error': str(exc)})
+        logger.warning('Fallo al verificar token de autenticacion: %s', type(exc).__name__)
+        raise ApiError('Token invalido o expirado', 401, 'UNAUTHENTICATED')
 
     uid = decoded.get('uid')
     email = decoded.get('email', '')
@@ -60,9 +68,8 @@ def authenticate_request():
 
     profile = users_repository.find_by_id(uid)
     if profile is None:
-        role = decoded.get('role', 'student')
-        if role not in {'teacher', 'student', 'admin'}:
-            role = 'student'
+        claim_role = decoded.get('role')
+        role = claim_role if claim_role in {'teacher', 'student', 'admin'} else 'student'
         new_profile = {
             'uid': uid,
             'email': email,
@@ -78,6 +85,7 @@ def authenticate_request():
         'display_name': profile.get('display_name', display_name),
         'role': profile.get('role', 'student')
     }
+
 
 def require_roles(*roles):
     def decorator(fn):

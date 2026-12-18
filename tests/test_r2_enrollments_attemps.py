@@ -1,4 +1,4 @@
-from tests.mentor_support import ADMIN, STUDENT, TEACHER, course_payload
+from tests.mentor_support import ADMIN, STUDENT, TEACHER, course, course_payload, db, question_payload
 
 
 def _enroll(client, course_id, headers=STUDENT):
