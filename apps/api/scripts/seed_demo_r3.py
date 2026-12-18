@@ -1,4 +1,6 @@
 import argparse
+import os
+import secrets
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,13 +23,13 @@ from src.services.repos import (  # noqa: E402
     users_repo,
 )
 
-# Cuentas demo ficticias (idempotentes: si ya existen en Firebase Auth se reutiliza su UID)
+# Cuentas demo sin contraseñas fijas en el repositorio (se lee DEMO_SEED_PASSWORD o se genera aleatoria).
 DEMO_ACCOUNTS = [
-    ("docente@aulamentor.test", "Docente123!", "Prof. Marco Aurelio Demo", "teacher"),
-    ("alumno1@aulamentor.test", "Alumno123!", "Elizabeth Rodríguez", "student"),
-    ("alumno2@aulamentor.test", "Alumno123!", "Carlos Méndez", "student"),
-    ("alumno3@aulamentor.test", "Alumno123!", "Sofía Ramírez", "student"),
-    ("alumno4@aulamentor.test", "Alumno123!", "Diego Hernández", "student"),
+    ("docente@aulamentor.test", "Prof. Marco Aurelio Demo", "teacher"),
+    ("alumno1@aulamentor.test", "Elizabeth Rodríguez", "student"),
+    ("alumno2@aulamentor.test", "Carlos Méndez", "student"),
+    ("alumno3@aulamentor.test", "Sofía Ramírez", "student"),
+    ("alumno4@aulamentor.test", "Diego Hernández", "student"),
 ]
 
 EXTRA_COURSES = {
@@ -302,8 +304,9 @@ def seed_demo_r3(sync_passwords: bool = False) -> dict:
 
     db = get_db()
     accounts: dict[str, dict] = {}
-    for email, password, name, role in DEMO_ACCOUNTS:
-        accounts[email] = ensure_account(email, password, name, role, sync_passwords=sync_passwords)
+    seed_password = os.getenv("DEMO_SEED_PASSWORD", "").strip() or secrets.token_urlsafe(24)
+    for email, name, role in DEMO_ACCOUNTS:
+        accounts[email] = ensure_account(email, seed_password, name, role, sync_passwords=sync_passwords)
 
     teacher = accounts["docente@aulamentor.test"]
     a1 = accounts["alumno1@aulamentor.test"]

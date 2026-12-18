@@ -18,7 +18,7 @@
   --am-surface: #ffffff;
   --am-chip: #e6e7e9;
   --am-ink: #333333;
-  --am-muted: #686869;
+  --am-muted: #4b5563;
 
   --color-primary: #007afc;
   --color-primary-content: #ffffff;
@@ -58,7 +58,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--am-blue-cta);
+    outline: 3px solid var(--am-blue-cta);
     outline-offset: 2px;
   }
 }
