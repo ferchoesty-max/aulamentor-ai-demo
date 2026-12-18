@@ -289,14 +289,26 @@ def _build_bank_or_template_practice(course: dict, topic: str, difficulty: int) 
         correct_idx = int(q.get("correct_index", 0))
         if correct_idx not in (0, 1, 2, 3):
             correct_idx = 0
+        raw_reinf = q.get("reinforcement_activity")
+        if isinstance(raw_reinf, dict):
+            explanation = (
+                str(raw_reinf.get("description") or raw_reinf.get("title") or "").strip()
+            )
+        elif isinstance(raw_reinf, str):
+            explanation = raw_reinf.strip()
+        else:
+            explanation = ""
+        if not explanation:
+            explanation = (
+                f"Revisa el concepto clave de {topic} correspondiente a esta respuesta."
+            )
         items.append(
             {
                 "id": f"pq-{idx}",
                 "statement": q.get("statement", f"Repaso de {topic}"),
                 "options": [str(opt) for opt in q["options"]],
                 "correct_index": correct_idx,
-                "explanation": q.get("reinforcement_activity")
-                or f"Revisa el concepto clave de {topic} correspondiente a esta respuesta.",
+                "explanation": explanation,
                 "difficulty": int(q.get("difficulty", difficulty)),
             }
         )

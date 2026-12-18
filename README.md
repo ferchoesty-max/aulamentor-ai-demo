@@ -6,6 +6,12 @@ Plataforma educativa de aprendizaje adaptativo con analítica docente, desarroll
 
 Esta copia independiente (`ferchoesty-max/aulamentor-ai-demo`) aísla el despliegue de portafolio y la base de datos demo del repositorio escolar original.
 
+## Demo en vivo
+
+- **Web (Nuxt 4 SPA en Vercel):** https://aulamentor-ai.vercel.app
+- **API (Flask + Pydantic en Vercel):** https://aulamentor-api.vercel.app/api/v1/health
+- **Acceso rápido sin contraseña:** en `/login` usa **Probar demo (Estudiante)** o **Probar demo (Docente)** (autenticación mediante custom tokens de Firebase Auth en proyecto aislado `aulamentor-ai-demo`).
+
 ## Características principales
 
 - **Evaluación segura y motor adaptativo determinista:** calificación en el servidor (`correct_index` nunca llega al cliente), dominio por tema (0 a 100) ponderando aciertos, dificultad y consistencia entre intentos.
