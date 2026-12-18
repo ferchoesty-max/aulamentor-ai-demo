@@ -1,11 +1,13 @@
 import sys
 from pathlib import Path
+
 import pytest
 
 api_path = Path(__file__).resolve().parent.parent / 'apps' / 'api'
 sys.path.insert(0, str(api_path))
 
-from src.http.app import create_app
+from src.http.app import create_app  # noqa: E402
+
 
 @pytest.fixture
 def app():

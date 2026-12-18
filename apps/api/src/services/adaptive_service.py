@@ -1,7 +1,7 @@
-from datetime import datetime, timezone
 import hashlib
 import re
 import unicodedata
+from datetime import datetime, timezone
 
 from src.core.errors import ApiError
 from src.services.access import ROLE_ADMIN, ROLE_STUDENT, ROLE_TEACHER, assert_course_manager, can_manage_course
@@ -276,6 +276,13 @@ def process_attempt_adaptation(
             level=level,
             recommended_level=recommended_level,
         )
+        # Evita acumular recomendaciones pendientes duplicadas del mismo tema en intentos sucesivos.
+        for existing in recommendations_repo.where(
+            {"course_id": course_id, "student_uid": student_uid, "topic": topic, "status": "pending"}
+        ):
+            if existing.get("source") != "manual":
+                recommendations_repo.delete(existing["id"])
+
         rec_doc = recommendations_repo.create(
             {
                 "course_id": course_id,
@@ -289,6 +296,7 @@ def process_attempt_adaptation(
                 "activity_description": activity_description,
                 "explanation": explanation,
                 "status": "pending",
+                "source": "adaptive",
                 "created_at": now,
                 "updated_at": now,
             }

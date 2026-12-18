@@ -84,6 +84,46 @@
         Aún no hay resultados suficientes para identificar el tema más débil.
       </section>
 
+      <!-- Resumen del grupo (fallback determinista o IA) -->
+      <section class="cb-card p-5 space-y-3 border border-[#007afc]/20 bg-[#f8fbff]" aria-labelledby="group-summary-title">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 id="group-summary-title" class="text-lg font-extrabold text-[#333333]">Resumen del grupo</h2>
+            <span
+              v-if="aiSummary"
+              class="px-2.5 py-0.5 rounded-full text-[11px] font-bold"
+              :class="aiSummary.source === 'ai' ? 'bg-[#005bbd] text-white' : 'bg-[#003770] text-white'"
+            >
+              {{ aiSummary.source === 'ai' ? 'IA' : 'Automático' }}
+            </span>
+          </div>
+          <button
+            type="button"
+            class="min-h-[44px] rounded-full border border-[#003770]/25 bg-white px-4 py-2 text-xs font-bold text-[#003770] hover:bg-[#f4f7fe] transition-colors cursor-pointer disabled:opacity-60"
+            :disabled="aiSummaryLoading"
+            @click="fetchAiSummary(Boolean(aiSummary))"
+          >
+            <span v-if="aiSummaryLoading" class="loading loading-spinner loading-xs mr-1"></span>
+            {{ aiSummary ? 'Regenerar resumen' : 'Generar resumen del grupo' }}
+          </button>
+        </div>
+
+        <p v-if="aiSummaryError" role="alert" class="text-xs font-medium text-[#b4232d]">
+          {{ aiSummaryError }}
+        </p>
+
+        <div v-if="aiSummary" class="space-y-3">
+          <p class="text-sm text-[#1e293b] leading-relaxed">{{ aiSummary.summary }}</p>
+          <ul v-if="aiSummary.suggested_actions.length" class="space-y-1.5 list-disc list-inside text-sm text-[#334155]">
+            <li v-for="action in aiSummary.suggested_actions" :key="action">{{ action }}</li>
+          </ul>
+          <p class="text-xs text-[#475569]">{{ aiSummary.note }}</p>
+        </div>
+        <p v-else class="text-xs text-[#475569]">
+          Genera un resumen ejecutivo con los temas críticos y acciones sugeridas usando únicamente métricas agregadas (sin datos personales).
+        </p>
+      </section>
+
       <section class="space-y-3 am-fade-up am-delay-2">
         <div class="flex items-center justify-between gap-3">
           <div>
@@ -132,12 +172,22 @@
       </section>
 
       <section class="space-y-3 am-fade-up am-delay-3">
-        <div class="flex flex-wrap items-end justify-between gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-lg font-extrabold text-[#333333]">Seguimiento por estudiante</h2>
             <p class="text-xs text-[#686869]">Consulta intentos, dominio y recomendaciones abiertas.</p>
           </div>
-          <span class="am-chip-muted">{{ analytics.students.length }} estudiantes</span>
+          <div class="flex items-center gap-2.5">
+            <span class="am-chip-muted">{{ analytics.students.length }} estudiantes</span>
+            <button
+              v-if="analytics.students.length > 0"
+              type="button"
+              class="min-h-[44px] rounded-full border border-[#003770]/25 bg-white px-4 py-2 text-xs font-bold text-[#003770] hover:bg-[#f4f7fe] transition-colors cursor-pointer"
+              @click="exportStudentsCsv"
+            >
+              Exportar CSV
+            </button>
+          </div>
         </div>
 
         <div v-if="analytics.students.length === 0" class="cb-card p-6 text-center text-sm text-[#686869]">
@@ -360,8 +410,20 @@ const { request } = useApi()
 const { playClick, playPop, playSuccess, playError } = useUiSound()
 const { pushNotification, refreshNotifications } = useNotifications()
 
+interface GroupAiSummary {
+  summary: string
+  critical_topics: Array<{ topic: string; average_mastery: number; failure_rate: number | null; students_needing_reinforcement: number }>
+  suggested_actions: string[]
+  source: 'ai' | 'adaptive'
+  ai_available: boolean
+  note: string
+}
+
 const courses = ref<Course[]>([])
 const analytics = ref<CourseAnalytics | null>(null)
+const aiSummary = ref<GroupAiSummary | null>(null)
+const aiSummaryLoading = ref(false)
+const aiSummaryError = ref('')
 const selectedCourseId = ref('')
 const coursesLoading = ref(true)
 const analyticsLoading = ref(false)
@@ -407,12 +469,15 @@ const formatApiError = (err: unknown) => {
 const fetchAnalytics = async () => {
   if (!selectedCourseId.value) {
     analytics.value = null
+    aiSummary.value = null
     return
   }
   const requestId = ++analyticsRequestId.value
   analyticsLoading.value = true
   pageError.value = ''
   analytics.value = null
+  aiSummary.value = null
+  aiSummaryError.value = ''
   try {
     const data = await request<CourseAnalytics>(`/api/v1/courses/${encodeURIComponent(selectedCourseId.value)}/analytics`)
     if (requestId === analyticsRequestId.value) analytics.value = data
@@ -424,6 +489,59 @@ const fetchAnalytics = async () => {
   } finally {
     if (requestId === analyticsRequestId.value) analyticsLoading.value = false
   }
+}
+
+const fetchAiSummary = async (refresh = false) => {
+  if (!selectedCourseId.value) return
+  aiSummaryLoading.value = true
+  aiSummaryError.value = ''
+  try {
+    const suffix = refresh ? '?refresh=true' : ''
+    aiSummary.value = await request<GroupAiSummary>(
+      `/api/v1/courses/${encodeURIComponent(selectedCourseId.value)}/ai-summary${suffix}`
+    )
+    playSuccess()
+  } catch (err) {
+    playError()
+    aiSummaryError.value = extractApiError(err).message
+  } finally {
+    aiSummaryLoading.value = false
+  }
+}
+
+const csvCell = (value: string | number | null) => {
+  const text = value === null ? '' : String(value)
+  return `"${text.replaceAll('"', '""')}"`
+}
+
+const exportStudentsCsv = () => {
+  if (!analytics.value) return
+  const headers = [
+    'Estudiante',
+    'Intentos',
+    'Ultima calificacion',
+    'Mejor calificacion',
+    'Dominio promedio',
+    'Tema mas debil',
+    'Refuerzos abiertos'
+  ]
+  const rows = analytics.value.students.map((s) => [
+    csvCell(s.student_name || s.student_uid),
+    csvCell(s.attempts_count),
+    csvCell(s.last_score),
+    csvCell(s.best_score),
+    csvCell(s.average_mastery),
+    csvCell(s.weakest_topic || ''),
+    csvCell(s.open_recommendations)
+  ].join(','))
+  const csv = [headers.join(','), ...rows].join('\n')
+  const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `analitica-${analytics.value.course.code || analytics.value.course.id}.csv`
+  link.click()
+  URL.revokeObjectURL(url)
 }
 
 const fetchCourses = async () => {

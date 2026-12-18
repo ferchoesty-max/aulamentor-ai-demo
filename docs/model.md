@@ -92,3 +92,12 @@ Implementado en `apps/api/src/services/adaptive_service.py` y ejecutado automát
 
 - **`firebase/firestore.rules`:** Ningún cliente puede escribir directamente en Firestore (`allow write: if false`); todas las escrituras pasan por la API REST en Python con validación Pydantic y verificación de token/rol. Para lectura directa: `users` (propio o admin), `courses` (dueño, admin o activos para estudiantes), `questions` (solo docente dueño o admin, protegiendo `correct_index`) y `enrollments`, `attempts`, `masteryProfiles`, `recommendations` (estudiante dueño, docente del curso o admin).
 - **`firebase/firestore.indexes.json`:** Índices compuestos declarados para `questions` (`course_id`, `topic`, `difficulty`), `attempts` (`course_id`, `student_uid`, `submitted_at`) y `enrollments` (`student_uid`, `enrolled_at`).
+
+
+## Colecciones agregadas en Sprint 3
+
+- `aiFeedback/{hashId}`: retroalimentación persistida e idempotente (`course_id`, `student_uid`, `recommendation_id`, `attempt_id`, `topic`, `feedback`, `source`, `ai_available`, `prompt_version`, `note`, `created_at`). Lectura restringida al estudiante dueño, docente del curso o admin.
+- `practiceSets/{setId}`: sets de práctica de 3 preguntas sin `correct_index` (`is_practice: true`, `source`, `status`, `questions`, `score`).
+- `practiceSetAnswers/{setId}`: clave de respuestas y explicaciones solo legible por el servidor (denegada a todo cliente en `firestore.rules`).
+- `aiUsage/{uid}_{YYYYMMDD}` y `aiUsage/_global_{YYYYMMDD}`: contadores diarios de uso y cuota.
+- `aiSummaries/{courseId}_{digest}`: resúmenes ejecutivos cacheados por hash de métricas agregadas (sin datos personales).

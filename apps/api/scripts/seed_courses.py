@@ -101,7 +101,6 @@ def main() -> None:
     parser.add_argument("--teacher-email", default="docente@aulamentor.test")
     args = parser.parse_args()
 
-    import src.config
     from src.firebase.client import get_db
 
     uid, name = find_teacher(args.teacher_uid, args.teacher_email, args.teacher_name)

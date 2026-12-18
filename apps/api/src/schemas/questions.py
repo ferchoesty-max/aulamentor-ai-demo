@@ -1,5 +1,8 @@
 from typing import Optional
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
 class ReinforcementActivity(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 

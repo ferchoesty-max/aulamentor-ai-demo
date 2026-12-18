@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+
 from src.core.errors import ApiError
 from src.services.access import assert_course_manager
 from src.services.course_service import fetch_course

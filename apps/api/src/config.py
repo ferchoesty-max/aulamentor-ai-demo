@@ -1,5 +1,7 @@
 import os
+
 from dotenv import load_dotenv
+
 from src.firebase.client import sanitize_emulator_env
 
 load_dotenv()

@@ -1,8 +1,9 @@
 import json
 import os
 from functools import lru_cache
+
 import firebase_admin
-from firebase_admin import credentials, firestore, auth
+from firebase_admin import credentials, firestore
 from google.auth.credentials import AnonymousCredentials
 
 EMULATOR_ENV_VARS = ('FIREBASE_AUTH_EMULATOR_HOST', 'FIRESTORE_EMULATOR_HOST')

@@ -1,5 +1,6 @@
 from tests.mentor_support import ADMIN, STUDENT, TEACHER, TEACHER_UID, course, course_payload, db, question_payload
 
+
 def test_teacher_lists_only_own_courses(client, course, db):
     rows = client.get("/api/v1/courses", headers=TEACHER).get_json()["data"]
     assert [row["code"] for row in rows] == ["EDA-101"]

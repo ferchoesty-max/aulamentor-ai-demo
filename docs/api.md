@@ -89,3 +89,14 @@ Base: `/api/v1`. Autenticación: `Authorization: Bearer <Firebase ID token>` (en
 **`POST /courses/<id>/recommendations`** — body:
 `{"student_uid", "topic", "activity_title", "activity_description", "recommended_level": 1-3 (opcional, default 2), "note" (opcional)}`.
 Errores: `422 STUDENT_NOT_ENROLLED`, `422 INVALID_TOPIC`, `409 COURSE_ARCHIVED`, `403 FORBIDDEN`. El documento se guarda en `recommendations` con `source: "manual"` y `status: "pending"`; el estudiante lo ve en `GET /recommendations` y avanza su estado con `PATCH /recommendations/<id>/status`.
+
+
+## Endpoints agregados en Sprint 3 (Demo y capa de apoyo)
+
+- `POST /api/v1/auth/demo`: emite un custom token de Firebase Auth para `demo-student-aulamentor` o `demo-teacher-aulamentor`. Requiere `DEMO_MODE=true` (en caso contrario responde `403 DEMO_DISABLED`).
+- `PUT /api/v1/auth/role`: endurecido; pasar a `teacher` requiere rol `admin` o `invite_code` coincidente con `TEACHER_INVITE_CODE`.
+- `GET /api/v1/ai/status`: indica `ai_available`, `mode` (`ai` o `deterministic_fallback`), `prompt_version` y cuota diaria restante.
+- `POST /api/v1/recommendations/<recommendation_id>/feedback`: retroalimentación idempotente (<= 120 palabras, sin PII) para el estudiante dueño.
+- `POST /api/v1/practice-sets`: crea un set de 3 preguntas de práctica para temas con dominio < 85 sin exponer `correct_index`.
+- `POST /api/v1/practice-sets/<set_id>/answers`: califica un set de práctica en el servidor sin alterar el dominio oficial.
+- `GET /api/v1/courses/<course_id>/ai-summary`: resumen ejecutivo agregado del grupo para el docente titular o admin (caché por hash de agregados, admite `?refresh=true`).

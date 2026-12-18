@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import {
   signInWithEmailAndPassword,
+  signInWithCustomToken,
   createUserWithEmailAndPassword,
   updateProfile,
   signOut,
@@ -15,6 +16,13 @@ export interface UserProfile {
   email: string
   display_name?: string
   role: UserRole
+}
+
+interface DemoTokenResponse {
+  custom_token: string
+  uid: string
+  role: 'student' | 'teacher'
+  display_name: string
 }
 
 export const useAuthStore = defineStore('auth', {
@@ -44,16 +52,6 @@ export const useAuthStore = defineStore('auth', {
       if (this.initialized) return
       const { $auth } = useNuxtApp()
       const auth = $auth as Auth | null
-
-      if (this.token?.startsWith('mock-')) {
-        try {
-          await this.fetchMe()
-        } catch (error) {
-          if (extractApiError(error).status !== 401) throw error
-        }
-        this.initialized = true
-        return
-      }
 
       if (!auth) {
         this.initialized = true
@@ -120,7 +118,28 @@ export const useAuthStore = defineStore('auth', {
       }
     },
 
-    async registerWithEmail(email: string, password: string, displayName: string, role: 'teacher' | 'student') {
+    async loginDemo(role: 'student' | 'teacher') {
+      this.loading = true
+      try {
+        const { $auth } = useNuxtApp()
+        const auth = $auth as Auth | null
+        if (!auth) throw new Error('Firebase Auth no está configurado. Revisa las variables de entorno.')
+
+        const { request } = useApi()
+        const data = await request<DemoTokenResponse>('/api/v1/auth/demo', {
+          method: 'POST',
+          body: { role }
+        })
+        const cred = await signInWithCustomToken(auth, data.custom_token)
+        const idToken = await cred.user.getIdToken(true)
+        this.setToken(idToken)
+        await this.fetchMe()
+      } finally {
+        this.loading = false
+      }
+    },
+
+    async registerWithEmail(email: string, password: string, displayName: string, inviteCode = '') {
       this.loading = true
       try {
         const { $auth } = useNuxtApp()
@@ -131,29 +150,22 @@ export const useAuthStore = defineStore('auth', {
         if (displayName) await updateProfile(cred.user, { displayName })
         const idToken = await cred.user.getIdToken(true)
         this.setToken(idToken)
-        await this.updateRole(role)
+        if (inviteCode.trim()) {
+          await this.claimTeacherRole(inviteCode.trim())
+        } else {
+          await this.fetchMe()
+        }
       } finally {
         this.loading = false
       }
     },
 
-    async loginMock(role: 'teacher' | 'student') {
-      this.loading = true
-      try {
-        this.setToken(role === 'teacher' ? 'mock-teacher' : 'mock-student')
-        await this.fetchMe()
-        this.initialized = true
-      } finally {
-        this.loading = false
-      }
-    },
-
-    async updateRole(role: 'teacher' | 'student') {
+    async claimTeacherRole(inviteCode: string) {
       if (!this.token) return
       const { request } = useApi()
       await request<UserProfile>('/api/v1/auth/role', {
         method: 'PUT',
-        body: { role }
+        body: { role: 'teacher', invite_code: inviteCode }
       })
       return await this.fetchMe()
     },

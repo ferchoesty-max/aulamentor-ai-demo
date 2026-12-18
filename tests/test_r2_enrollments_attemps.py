@@ -1,5 +1,6 @@
 from tests.mentor_support import ADMIN, STUDENT, TEACHER, course, course_payload, db, question_payload
 
+
 def _enroll(client, course_id, headers=STUDENT):
     return client.post("/api/v1/enrollments", json={"course_id": course_id}, headers=headers)
 
