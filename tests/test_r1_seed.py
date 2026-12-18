@@ -1,7 +1,7 @@
 from apps.api.scripts.seed_courses import COURSE, seed
 from apps.api.src.schemas.questions import QuestionCreate
 
-from tests.mentor_support import STUDENT, TEACHER, TEACHER_UID
+from tests.mentor_support import STUDENT, TEACHER, TEACHER_UID, db
 
 
 def test_seed_is_idempotent_and_valid(client, db):

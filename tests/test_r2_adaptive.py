@@ -2,7 +2,7 @@ import os
 
 from src.firebase.client import is_emulator_mode, sanitize_emulator_env
 from src.services.adaptive_service import compute_topic_mastery, process_attempt_adaptation
-from tests.mentor_support import ADMIN, STUDENT, TEACHER
+from tests.mentor_support import ADMIN, STUDENT, TEACHER, course, db
 
 
 def _course_doc_and_questions(db, course_id: str):
