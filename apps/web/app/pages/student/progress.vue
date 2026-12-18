@@ -79,6 +79,16 @@
                 {{ formatDate(profileForTopic(topic)!.updated_at) }}
               </p>
               <p v-else class="text-xs text-[#686869]">Presenta el examen para obtener tu primer resultado.</p>
+              <button
+                v-if="!profileForTopic(topic) || profileForTopic(topic)!.mastery_score < 85"
+                type="button"
+                class="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full border border-[#007afc]/35 bg-[#007afc]/8 px-4 py-2 text-xs font-bold text-[#005bbd] hover:bg-[#007afc]/15 transition-colors cursor-pointer disabled:opacity-60"
+                :disabled="loadingPracticeTopic === topic"
+                @click="startPractice(topic)"
+              >
+                <span v-if="loadingPracticeTopic === topic" class="loading loading-spinner loading-xs"></span>
+                <span>Practicar tema (3 preguntas)</span>
+              </button>
             </article>
           </div>
         </section>
@@ -115,19 +125,144 @@
               <p class="rounded-[14px] bg-[#f4f7fe] p-3.5 text-sm text-[#003770] font-medium">
                 {{ recommendation.explanation }}
               </p>
-              <button
-                v-if="nextStatus(recommendation.status)"
-                type="button"
-                class="am-btn-cta px-4 py-2 text-xs"
-                :disabled="updatingRecommendationId === recommendation.id"
-                @click="advanceRecommendation(recommendation)"
+              <div class="flex flex-wrap items-center gap-2.5">
+                <button
+                  v-if="nextStatus(recommendation.status)"
+                  type="button"
+                  class="am-btn-cta min-h-[44px] px-4 py-2 text-xs"
+                  :disabled="updatingRecommendationId === recommendation.id"
+                  @click="advanceRecommendation(recommendation)"
+                >
+                  <span v-if="updatingRecommendationId === recommendation.id" class="loading loading-spinner loading-xs"></span>
+                  {{ recommendation.status === 'pending' ? 'Marcar en progreso' : 'Marcar completada' }}
+                </button>
+                <button
+                  type="button"
+                  class="min-h-[44px] inline-flex items-center gap-2 rounded-full border border-[#003770]/25 bg-white px-4 py-2 text-xs font-bold text-[#003770] hover:bg-[#f4f7fe] transition-colors cursor-pointer disabled:opacity-60"
+                  :disabled="loadingFeedbackId === recommendation.id"
+                  @click="requestFeedback(recommendation)"
+                >
+                  <span v-if="loadingFeedbackId === recommendation.id" class="loading loading-spinner loading-xs"></span>
+                  <span>Explícame esto</span>
+                </button>
+              </div>
+              <div
+                v-if="feedbackByRec[recommendation.id]"
+                class="rounded-[14px] border border-[#007afc]/25 bg-[#eef5ff] p-4 space-y-2"
               >
-                <span v-if="updatingRecommendationId === recommendation.id" class="loading loading-spinner loading-xs"></span>
-                {{ recommendation.status === 'pending' ? 'Marcar en progreso' : 'Marcar completada' }}
-              </button>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span
+                    class="px-2.5 py-0.5 rounded-full text-[11px] font-bold"
+                    :class="feedbackByRec[recommendation.id]!.source === 'ai' ? 'bg-[#005bbd] text-white' : 'bg-[#003770] text-white'"
+                  >
+                    {{ feedbackByRec[recommendation.id]!.source === 'ai' ? 'IA' : 'Automático' }}
+                  </span>
+                  <span class="text-xs text-[#475569]">{{ feedbackByRec[recommendation.id]!.note }}</span>
+                </div>
+                <p class="text-sm text-[#1e293b] leading-relaxed">{{ feedbackByRec[recommendation.id]!.feedback }}</p>
+              </div>
             </div>
           </article>
         </section>
+
+        <!-- Modal de práctica (3 preguntas) -->
+        <div
+          v-if="activePracticeSet"
+          class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#003770]/60 p-3 sm:p-6"
+          @click.self="closePracticeModal"
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="practice-modal-title"
+            class="my-auto w-full max-w-2xl rounded-[20px] border border-[#e6e7e9] bg-white p-5 sm:p-7 shadow-[0_18px_45px_rgba(0,55,112,0.28)] space-y-5 max-h-[90vh] overflow-y-auto"
+          >
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#003770] text-white">
+                  {{ activePracticeSet.source === 'ai' ? 'IA' : 'Automático · Banco' }}
+                </span>
+                <h2 id="practice-modal-title" class="mt-2 text-xl font-extrabold text-[#333333]">
+                  Práctica rápida: {{ activePracticeSet.topic }}
+                </h2>
+                <p class="text-xs text-[#475569] mt-1">
+                  Estas preguntas no alteran tu calificación ni tu índice de dominio oficial.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Cerrar práctica"
+                class="min-h-[44px] min-w-[44px] rounded-full text-xl font-bold text-[#475569] hover:bg-[#f4f7fe] cursor-pointer"
+                @click="closePracticeModal"
+              >
+                ×
+              </button>
+            </div>
+
+            <div v-if="practiceResult" class="rounded-[16px] bg-[#f4f7fe] border border-[#007afc]/25 p-4 space-y-1">
+              <p class="text-base font-extrabold text-[#003770]">
+                Resultado: {{ practiceResult.correct_count }}/{{ practiceResult.total_questions }} ({{ practiceResult.score }}%)
+              </p>
+              <p class="text-xs text-[#475569]">Tu dominio oficial no cambió porque esta actividad es solo práctica.</p>
+            </div>
+
+            <div class="space-y-4">
+              <fieldset
+                v-for="(q, qIdx) in activePracticeSet.questions"
+                :key="q.id"
+                class="rounded-[16px] border border-[#e6e7e9] p-4 space-y-2.5"
+              >
+                <legend class="px-1 text-sm font-bold text-[#333333]">
+                  {{ qIdx + 1 }}. {{ q.statement }}
+                </legend>
+                <label
+                  v-for="(opt, optIdx) in q.options"
+                  :key="optIdx"
+                  class="flex items-start gap-2.5 rounded-[12px] border px-3 py-2.5 text-sm cursor-pointer transition-colors"
+                  :class="practiceAnswers[q.id] === optIdx ? 'border-[#007afc] bg-[#eef5ff] text-[#003770]' : 'border-[#e6e7e9] text-[#333333] hover:bg-[#f8fafc]'"
+                >
+                  <input
+                    v-model="practiceAnswers[q.id]"
+                    type="radio"
+                    :name="q.id"
+                    :value="optIdx"
+                    :disabled="Boolean(practiceResult)"
+                    class="mt-1"
+                  />
+                  <span>{{ opt }}</span>
+                </label>
+                <p
+                  v-if="practiceFeedbackFor(q.id)"
+                  class="text-xs font-medium rounded-[10px] p-2.5"
+                  :class="practiceFeedbackFor(q.id)!.is_correct ? 'bg-[#01b574]/15 text-[#087a51]' : 'bg-[#f00717]/10 text-[#b4232d]'"
+                >
+                  {{ practiceFeedbackFor(q.id)!.is_correct ? 'Correcta: ' : 'Para repasar: ' }}
+                  {{ practiceFeedbackFor(q.id)!.explanation }}
+                </p>
+              </fieldset>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                class="min-h-[44px] rounded-full border border-[#e6e7e9] px-5 py-2 text-sm font-semibold text-[#333333] hover:bg-[#f4f7fe] cursor-pointer"
+                @click="closePracticeModal"
+              >
+                {{ practiceResult ? 'Cerrar' : 'Cancelar' }}
+              </button>
+              <button
+                v-if="!practiceResult"
+                type="button"
+                class="am-btn-cta min-h-[44px] px-6 py-2 text-sm"
+                :disabled="submittingPractice || !allPracticeAnswered"
+                @click="submitPractice"
+              >
+                <span v-if="submittingPractice" class="loading loading-spinner loading-xs"></span>
+                <span>Revisar respuestas</span>
+              </button>
+            </div>
+          </section>
+        </div>
 
         <!-- Historial de intentos con tabla azul Figma -->
         <section class="space-y-3 am-fade-up am-delay-3">
@@ -210,6 +345,42 @@ interface Recommendation {
   status: RecommendationStatus
 }
 
+interface RecommendationFeedback {
+  id: string
+  feedback: string
+  source: 'ai' | 'adaptive'
+  ai_available: boolean
+  note: string
+}
+
+interface PracticeQuestion {
+  id: string
+  statement: string
+  options: string[]
+  difficulty: number
+}
+
+interface PracticeSet {
+  id: string
+  topic: string
+  source: 'ai' | 'bank'
+  questions: PracticeQuestion[]
+}
+
+interface PracticeResultItem {
+  question_id: string
+  correct_index: number
+  is_correct: boolean
+  explanation: string
+}
+
+interface PracticeResult {
+  correct_count: number
+  total_questions: number
+  score: number
+  results: PracticeResultItem[]
+}
+
 const { request } = useApi()
 const { playClick, playSuccess, playError } = useUiSound()
 const { pushNotification, refreshNotifications } = useNotifications()
@@ -221,8 +392,19 @@ const recommendations = ref<Recommendation[]>([])
 const loadingCourses = ref(true)
 const loadingProgress = ref(false)
 const updatingRecommendationId = ref<string | null>(null)
+const loadingFeedbackId = ref<string | null>(null)
+const feedbackByRec = ref<Record<string, RecommendationFeedback>>({})
+const loadingPracticeTopic = ref<string | null>(null)
+const activePracticeSet = ref<PracticeSet | null>(null)
+const practiceAnswers = ref<Record<string, number>>({})
+const submittingPractice = ref(false)
+const practiceResult = ref<PracticeResult | null>(null)
 const pageError = ref<{ status: number; code: string; message: string } | null>(null)
 const selectedCourse = computed(() => courses.value.find((item) => item.id === selectedCourseId.value))
+const allPracticeAnswered = computed(() => {
+  if (!activePracticeSet.value) return false
+  return activePracticeSet.value.questions.every((q) => typeof practiceAnswers.value[q.id] === 'number')
+})
 
 const fetchProgress = async () => {
   if (!selectedCourseId.value) return
@@ -336,10 +518,91 @@ const advanceRecommendation = async (recommendation: Recommendation) => {
   }
 }
 
+const requestFeedback = async (recommendation: Recommendation) => {
+  pageError.value = null
+  loadingFeedbackId.value = recommendation.id
+  try {
+    const data = await request<RecommendationFeedback>(`/api/v1/recommendations/${recommendation.id}/feedback`, {
+      method: 'POST'
+    })
+    feedbackByRec.value = { ...feedbackByRec.value, [recommendation.id]: data }
+    playSuccess()
+  } catch (err) {
+    playError()
+    pageError.value = extractApiError(err)
+  } finally {
+    loadingFeedbackId.value = null
+  }
+}
+
+const startPractice = async (topic: string) => {
+  if (!selectedCourseId.value) return
+  pageError.value = null
+  loadingPracticeTopic.value = topic
+  try {
+    const set = await request<PracticeSet>('/api/v1/practice-sets', {
+      method: 'POST',
+      body: { course_id: selectedCourseId.value, topic }
+    })
+    activePracticeSet.value = set
+    practiceAnswers.value = {}
+    practiceResult.value = null
+    playClick()
+  } catch (err) {
+    playError()
+    pageError.value = extractApiError(err)
+  } finally {
+    loadingPracticeTopic.value = null
+  }
+}
+
+const submitPractice = async () => {
+  if (!activePracticeSet.value) return
+  pageError.value = null
+  submittingPractice.value = true
+  try {
+    const answers = activePracticeSet.value.questions.map((q) => ({
+      question_id: q.id,
+      selected_index: practiceAnswers.value[q.id] ?? 0
+    }))
+    practiceResult.value = await request<PracticeResult>(`/api/v1/practice-sets/${activePracticeSet.value.id}/answers`, {
+      method: 'POST',
+      body: { answers }
+    })
+    playSuccess()
+  } catch (err) {
+    playError()
+    pageError.value = extractApiError(err)
+  } finally {
+    submittingPractice.value = false
+  }
+}
+
+const closePracticeModal = () => {
+  activePracticeSet.value = null
+  practiceAnswers.value = {}
+  practiceResult.value = null
+}
+
+const practiceFeedbackFor = (questionId: string) => {
+  return practiceResult.value?.results.find((item) => item.question_id === questionId)
+}
+
+const onPracticeKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && activePracticeSet.value) closePracticeModal()
+}
+
 const formatDate = (value: string) => {
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
 }
 
-onMounted(fetchCourses)
+onMounted(() => {
+  window.addEventListener('keydown', onPracticeKeydown)
+  void fetchCourses()
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onPracticeKeydown)
+})
 </script>

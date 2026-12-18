@@ -106,6 +106,30 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Retroalimentación generada (Sprint 3): solo estudiante dueño, docente del curso o admin
+    match /aiFeedback/{feedbackId} {
+      allow read: if canReadCourseStudentResource();
+      allow write: if false;
+    }
+
+    // Sets de práctica (Sprint 3): sin respuestas correctas; practiceSetAnswers queda denegada al cliente
+    match /practiceSets/{setId} {
+      allow read: if canReadCourseStudentResource();
+      allow write: if false;
+    }
+
+    // Uso diario de cuota (Sprint 3): solo el propio usuario o admin
+    match /aiUsage/{usageId} {
+      allow read: if isSignedIn() && (isAdmin() || resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
+
+    // Resúmenes agregados por curso (Sprint 3): solo docente dueño o admin
+    match /aiSummaries/{summaryId} {
+      allow read: if isSignedIn() && (isAdmin() || isCourseTeacher(resource.data.course_id));
+      allow write: if false;
+    }
+
     // Denegación por defecto para cualquier otra colección o subcolección
     match /{document=**} {
       allow read, write: if false;
