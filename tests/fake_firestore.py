@@ -1,6 +1,7 @@
 import copy
 import uuid
 
+
 class FakeSnapshot:
     def __init__(self, doc_id, data):
         self.id = doc_id

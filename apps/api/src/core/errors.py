@@ -1,5 +1,6 @@
 from flask import jsonify
 
+
 class ApiError(Exception):
     def __init__(self, message: str, status_code: int = 400, code: str = 'BAD_REQUEST', details: dict = None):
         super().__init__(message)

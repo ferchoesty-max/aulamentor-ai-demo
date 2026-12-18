@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r apps/api/requirements.txt -r apps/api/requirements-dev.txt
+      - run: ruff check apps/api tests
+      - run: pytest --cov=apps/api/src/services --cov-fail-under=80 tests
+      - name: Scan for accidental secrets
+        run: |
+          if grep -rnE "(sk-ant-[A-Za-z0-9_-]{10,}|BEGIN (RSA |EC )?PRIVATE KEY)" apps/ tests/ docs/ README.md; then
+            echo "Posible secreto detectado"
+            exit 1
+          fi
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm install
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build:web

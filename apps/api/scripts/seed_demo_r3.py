@@ -2,6 +2,7 @@ import argparse
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
 from firebase_admin import auth as fb_auth
 
 API_ROOT = Path(__file__).resolve().parents[1]  # apps/api

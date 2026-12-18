@@ -206,7 +206,7 @@ const handleSubmit = async () => {
     }
     playSuccess()
     await redirectByRole()
-  } catch (err: any) {
+  } catch (err: unknown) {
     playError()
     errorMsg.value = extractApiError(err).message
   }

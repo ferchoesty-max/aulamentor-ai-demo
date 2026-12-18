@@ -1,6 +1,8 @@
 from flask import request
 from pydantic import BaseModel, ValidationError
+
 from src.core.errors import ApiError
+
 
 def _translate(error: dict) -> str:
     kind = error.get("type", "")

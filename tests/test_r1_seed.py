@@ -1,6 +1,8 @@
 from apps.api.scripts.seed_courses import COURSE, seed
 from apps.api.src.schemas.questions import QuestionCreate
-from tests.mentor_support import STUDENT, TEACHER, TEACHER_UID, db
+
+from tests.mentor_support import STUDENT, TEACHER, TEACHER_UID
+
 
 def test_seed_is_idempotent_and_valid(client, db):
     assert seed(db, TEACHER_UID, "Docente Demo") == {"courses": 1, "questions": 9}

@@ -1,4 +1,5 @@
 from flask import Blueprint, g, jsonify, request
+
 from src.core.errors import ApiError
 from src.repositories.base import FirestoreRepository
 

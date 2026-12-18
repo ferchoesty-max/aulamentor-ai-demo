@@ -1,4 +1,5 @@
-from tests.mentor_support import STUDENT, TEACHER, db
+from tests.mentor_support import STUDENT, TEACHER
+
 
 def _user_doc(db, uid, role):
     db.collection("users").document(uid).set({"uid": uid, "role": role, "email": f"{uid}@x.test"})

@@ -1,5 +1,6 @@
 from src.services.adaptive_service import DIFFICULTY_WEIGHTS
 
+
 def grade_answers(answers: list[dict], questions_by_id: dict[str, dict]) -> tuple[float, list[dict], list[dict]]:
     graded: list[dict] = []
     topics: dict[str, dict] = {}

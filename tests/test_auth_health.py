@@ -1,7 +1,9 @@
 import pytest
 from flask import g
+
 from src.auth.security import require_roles
 from src.core.errors import ApiError
+
 
 def test_health_endpoint(client):
     res = client.get('/health')

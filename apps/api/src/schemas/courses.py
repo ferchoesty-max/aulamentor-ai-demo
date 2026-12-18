@@ -1,5 +1,7 @@
 from typing import Literal, Optional
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
 
 def normalize_topics(values: list[str]) -> list[str]:
     cleaned: list[str] = []

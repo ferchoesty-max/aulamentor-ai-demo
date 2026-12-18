@@ -2,6 +2,7 @@ from src.core.errors import ApiError
 from src.services.access import ROLE_ADMIN, ROLE_STUDENT, ROLE_TEACHER, assert_course_manager, can_manage_course
 from src.services.repos import courses_repo, enrollments_repo, questions_repo
 
+
 def fetch_course(course_id: str) -> dict:
     course = courses_repo.find_by_id(course_id)
     if course is None:
