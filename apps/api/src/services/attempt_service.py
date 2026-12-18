@@ -1,10 +1,12 @@
 from datetime import datetime, timezone
+
 from src.core.errors import ApiError
 from src.services import adaptive_service
 from src.services.access import ROLE_ADMIN, ROLE_STUDENT, ROLE_TEACHER
 from src.services.course_service import fetch_course
 from src.services.grading import grade_answers
 from src.services.repos import attempts_repo, courses_repo, enrollments_repo, questions_repo
+
 
 def public_attempt(attempt: dict) -> dict:
     return {k: v for k, v in attempt.items() if k != "correct_index"}

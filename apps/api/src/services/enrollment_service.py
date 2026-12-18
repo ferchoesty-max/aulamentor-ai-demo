@@ -3,6 +3,7 @@ from src.services.access import assert_course_manager
 from src.services.course_service import fetch_course
 from src.services.repos import courses_repo, enrollments_repo
 
+
 def enroll(user: dict, course_id: str) -> dict:
     course = fetch_course(course_id)
     if course.get("status") != "active":

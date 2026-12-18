@@ -1,8 +1,10 @@
 from pathlib import Path
+
 import pytest
+
 from src.schemas.attempts import AttemptCreate
 from src.services import attempt_service
-from tests.mentor_support import ADMIN, STUDENT, TEACHER, course, db
+from tests.mentor_support import ADMIN, STUDENT, TEACHER
 
 OTHER_TEACHER = {"Authorization": "Bearer mock-teacher"}
 

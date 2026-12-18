@@ -1,6 +1,8 @@
 from datetime import datetime, timezone
+
 from src.core.errors import ApiError
 from src.firebase.client import get_db
+
 
 class FirestoreRepository:
     def __init__(self, collection_name: str):

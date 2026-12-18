@@ -11,7 +11,9 @@
     "test:api": "pytest tests",
     "dev:web": "npm run dev -w @aulamentor/web",
     "build:web": "npm run generate -w @aulamentor/web",
-    "typecheck": "npm run typecheck -w @aulamentor/web"
+    "typecheck": "npm run typecheck -w @aulamentor/web",
+    "lint": "npm run lint -w @aulamentor/web",
+    "test": "npm run test -w @aulamentor/web"
   },
   "engines": {
     "node": ">=20.0.0",

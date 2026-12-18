@@ -1,4 +1,5 @@
 import pytest
+
 from tests.fake_firestore import FakeFirestore
 
 TEACHER = {"Authorization": "Bearer mock-teacher"}   # uid: mock-teacher-uid

@@ -1,6 +1,9 @@
 from typing import Optional
+
 from pydantic import BaseModel, ConfigDict, Field
+
 from src.schemas.common import DocId
+
 
 class ManualRecommendationCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)

@@ -1,7 +1,9 @@
 import os
 from functools import wraps
-from flask import current_app, g, request
+
 from firebase_admin import auth
+from flask import current_app, g, request
+
 from src.core.errors import ApiError
 from src.firebase.client import ensure_firebase
 from src.repositories.base import FirestoreRepository

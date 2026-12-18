@@ -1,6 +1,9 @@
 from typing import Any
+
 from google.cloud.firestore_v1.base_query import FieldFilter
+
 from src.repositories.base import FirestoreRepository
+
 
 class MentorRepository(FirestoreRepository):
     def where(self, filters: dict[str, Any] | None = None) -> list[dict]:

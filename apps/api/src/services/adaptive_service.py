@@ -1,7 +1,7 @@
-from datetime import datetime, timezone
 import hashlib
 import re
 import unicodedata
+from datetime import datetime, timezone
 
 from src.core.errors import ApiError
 from src.services.access import ROLE_ADMIN, ROLE_STUDENT, ROLE_TEACHER, assert_course_manager, can_manage_course
