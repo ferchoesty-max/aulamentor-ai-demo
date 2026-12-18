@@ -1,157 +1,70 @@
-# AulaMentor AI
+# AulaMentor AI (Demo Portafolio)
 
-Plataforma educativa con algoritmo adaptativo de recomendacion orientado a evidencias para la materia de Lenguajes Modernos de Programacion (Universidad de Guanajuato, Campus Irapuato-Salamanca).
+[![CI](https://github.com/ferchoesty-max/aulamentor-ai-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/ferchoesty-max/aulamentor-ai-demo/actions/workflows/ci.yml)
 
----
+Plataforma educativa de aprendizaje adaptativo con analítica docente, desarrollada como monorepo políglota: **Nuxt 4 (SPA)** + **Tailwind CSS 4 / DaisyUI 5** en `apps/web` y **Python Flask + Pydantic v2** sobre **Firebase Auth y Cloud Firestore** en `apps/api`.
 
-## 1. Problema y Justificacion
+Esta copia independiente (`ferchoesty-max/aulamentor-ai-demo`) aísla el despliegue de portafolio y la base de datos demo del repositorio escolar original.
 
-En los cursos universitarios, las evaluaciones diagnosticas tradicionales entregan un numero global que rara vez le explica al estudiante que temas puntuales domina y en cuales presenta lagunas de conocimiento. Tampoco le asignan de inmediato lecturas o ejercicios especificos calibrados segun el tipo y dificultad de los errores cometidos.
+## Características principales
 
-AulaMentor AI resuelve esta situacion mediante una arquitectura desacoplada donde el servidor califica los intentos, mide el dominio conceptual por unidad tematica con una formula ponderada transparente (sin depender de cajas negras ni servicios externos de pago) y genera actividades de refuerzo con una explicacion fundamentada para cada estudiante.
+- **Evaluación segura y motor adaptativo determinista:** calificación en el servidor (`correct_index` nunca llega al cliente), dominio por tema (0 a 100) ponderando aciertos, dificultad y consistencia entre intentos.
+- **Capa opcional de apoyo y práctica (con fallback determinista):** retroalimentación bajo demanda por recomendación (`Explícame esto`), sets de práctica de 3 preguntas (sin afectar el dominio oficial y con `correct_index` guardado aparte) y resumen ejecutivo agregado para el docente. Funciona por completo sin requerir ninguna API key de pago (`source: "adaptive"` / `source: "bank"`), y admite conectar un proveedor externo mediante la interfaz `AIClient` cuando se configure `ANTHROPIC_API_KEY`.
+- **Seguridad reforzada:**
+  - Registro público restringido al rol `student` (el rol `teacher` exige `admin` o un `TEACHER_INVITE_CODE` válido).
+  - Errores `401` sin filtrar excepciones internas de Firebase.
+  - Cabeceras de seguridad (`X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`) en API y frontend.
+  - Límite diario por usuario y global (`aiUsage`) más límite de ráfaga por minuto.
+  - Reglas de Firestore con `allow write: if false` en todas las colecciones.
+- **Acceso demo sin contraseñas:** cuando `DEMO_MODE=true` en la API y `NUXT_PUBLIC_DEMO_MODE=true` en la web, el login ofrece botones de un clic (**Probar demo Estudiante** y **Probar demo Docente**) mediante tokens personalizados de Firebase Auth (`create_custom_token`) sin exponer contraseñas en el repositorio.
+- **Exportación CSV:** el docente puede descargar el seguimiento del grupo en formato UTF-8 desde `/teacher/analytics`.
 
----
-
-## 2. Objetivo General y Alcance del MVP
-
-Disenar, construir y desplegar un sistema web completo compuesto por una API REST en Python y un cliente SPA en Nuxt 4, integrados con Firebase Cloud Firestore y Firebase Authentication, cumpliendo con las tres revisiones academicas oficiales:
-
-1. **Revision 1 (19 de noviembre de 2026):** Monorepo configurado, autenticacion con distincion de roles (docente y estudiante), persistencia inicial en Firestore para usuarios y cursos, diseno base navegable y endpoints de salud y sesion.
-2. **Revision 2 (26 de noviembre de 2026):** Flujo completo de inscripcion, examen diagnostico en linea con resguardo de respuestas correctas en el backend, calificacion inmediata, motor de perfiles de dominio por tema y asignacion de recomendaciones adaptativas.
-3. **Revision 3 (03 de diciembre de 2026):** Despliegue en la nube (Render para la API y Netlify para la aplicacion web), tablero analitico para el profesor con deteccion de temas criticos del grupo y suite con mas de diez pruebas automatizadas aprobadas.
-
----
-
-## 3. Equipo de Desarrollo y Reparto de Responsabilidades
-
-| Integrante | Usuario GitHub | Modulos a Cargo |
-|---|---|---|
-| **Fernando Daniel Tolentino Uribe (Daniel)** | `@ferchoesty-max` | Arquitectura monorepo, autenticacion en backend, motor del algoritmo adaptativo, perfiles de dominio, despliegue y pruebas base |
-| **Maria Paula** | `@Paula743` | Endpoints de cursos y banco de preguntas, gestion de inscripciones e intentos, validaciones con Pydantic, reglas de Firestore y documentacion |
-| **El Puga (Puga)** | `@Sheby400` | Frontend en Nuxt 4, diseno de pantallas para profesor y estudiante, componentes de examen interactivo, barras de dominio y tablero analitico |
-
----
-
-## 4. Stack Tecnologico
-
-- **Backend:** Python con Flask, Pydantic v2, Firebase Admin SDK, Pytest y Gunicorn.
-- **Frontend:** Nuxt 4 (modo SPA), Vue 3, TypeScript, Tailwind CSS 4, DaisyUI 5, Pinia y Firebase Web SDK.
-- **Persistencia y Acceso:** Firebase Cloud Firestore y Firebase Authentication.
-- **Infraestructura de Despliegue:** Render (API) y Netlify (Frontend).
-
----
-
-## 4.1 Despliegue Público en Producción (R3)
-
-- **Aplicación Web (Netlify):** https://aulamentor-ai-ferch.netlify.app
-- **API REST (Render):** https://aulamentor-api.onrender.com
-- **Health Check API:** https://aulamentor-api.onrender.com/api/v1/health
-
-*(Nota: la API corre en el plan gratuito de Render; tras unos minutos de inactividad la primera petición puede tardar ~20–40 segundos mientras despierta el contenedor.)*
-
-## 4.2 Algoritmo Adaptativo Explicable
-
-Al calificar un intento en el backend Python (`apps/api/src/services/adaptive_service.py`), cada reactivo se pondera por su dificultad (`1.0` básica, `1.5` intermedia, `2.0` avanzada) y se calcula el **Índice de Dominio por Tema (`0` a `100`)** combinando **70%** de aciertos ponderados y **30%** de consistencia por número de intentos:
-- **`< 60` (`requiere_refuerzo`)**: recomienda actividad de nivel `1` (básico/conceptual) con justificación explícita de aciertos, dificultad e intento.
-- **`60` – `84` (`en_progreso`)**: recomienda ejercicio práctico de nivel `2` (intermedio).
-- **`>= 85` (`dominado`)**: recomienda reto de nivel `3` (avanzado).
-
----
-
-## 5. Estructura del Monorepo
+## Estructura del monorepo
 
 ```text
-aulamentor-ai/
-├── apps/
-│   ├── web/                  # Frontend en Nuxt 4 + Tailwind CSS + Pinia
-│   └── api/                  # Backend en Python + Flask + Firebase Admin
-├── firebase/
-│   ├── firestore.rules       # Reglas de seguridad para Firestore
-│   └── firestore.indexes.json
-├── docs/
-│   ├── revisiones/
-│   │   ├── R1.md             # Bitacora y evidencia de Revision 1
-│   │   ├── R2.md             # Bitacora y evidencia de Revision 2
-│   │   └── R3.md             # Bitacora y evidencia de Revision 3
-│   ├── architecture.md       # Diagrama de arquitectura y componentes
-│   ├── model.md              # Especificacion de las 7 colecciones
-│   ├── api.md                # Catalogo de endpoints REST
-│   └── manual.md             # Guia de usuario y cuentas demo
-├── tests/                    # Pruebas automatizadas de integracion
-├── evidencias/               # Recursos visuales de entrega
-├── .env.example              # Variables de entorno modelo
-├── firebase.json             # Configuracion de emuladores y reglas
-├── netlify.toml              # Configuracion de publicacion en Netlify
-├── render.yaml               # Configuracion de publicacion en Render
-├── package.json              # Scripts raiz del monorepo
-└── README.md
+apps/api/         API REST en Flask + Pydantic v2 + Firebase Admin (desplegable en Vercel Python)
+apps/web/         Frontend Nuxt 4 SPA + Pinia + Tailwind 4 + DaisyUI 5 (desplegable en Vercel)
+firebase/         Reglas de seguridad e índices de Cloud Firestore
+docs/             Arquitectura, contratos de API, modelo de datos y ADR de la capa de IA
+tests/            59 pruebas automatizadas con pytest y Firestore en memoria
+.github/          CI (ruff, pytest-cov >= 80%, ESLint, vue-tsc, Vitest, nuxt generate) y Dependabot
 ```
 
----
+## Variables de entorno
 
-## 6. Instalacion y Puesta en Marcha Local
+### API (`apps/api`)
+- `FIREBASE_PROJECT_ID`: ID del proyecto Firebase aislado.
+- `FIREBASE_SERVICE_ACCOUNT_JSON`: JSON de cuenta de servicio (secreto solo en servidor).
+- `CORS_ORIGINS`: orígenes permitidos separados por coma.
+- `DEMO_MODE`: `true` solo en entornos demo para habilitar `POST /api/v1/auth/demo`.
+- `TEACHER_INVITE_CODE`: código opcional para elevar una cuenta a `teacher`.
+- `FLASK_DEBUG`: `false` por defecto (solo `true` en desarrollo local).
+- `AI_DAILY_LIMIT_PER_USER` (`10`), `AI_DAILY_LIMIT_GLOBAL` (`200`), `AI_BURST_LIMIT_PER_MIN` (`5`).
+- `ANTHROPIC_API_KEY`: opcional; si está vacía se activa el fallback determinista automático.
 
-### Requisitos Previos
-- Node.js version 20 o superior y npm version 10 o superior.
-- Python version 3.11 o superior con pip.
-- Firebase CLI (`firebase-tools`) y Java 17+ si se ejecuta con Firebase Emulators en local.
+### Web (`apps/web`)
+- `NUXT_PUBLIC_API_BASE_URL`: URL pública de la API Flask.
+- `NUXT_PUBLIC_DEMO_MODE`: `true` para mostrar los botones de acceso demo sin contraseña.
+- `NUXT_PUBLIC_FIREBASE_API_KEY`, `NUXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NUXT_PUBLIC_FIREBASE_PROJECT_ID`, `NUXT_PUBLIC_FIREBASE_STORAGE_BUCKET`, `NUXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NUXT_PUBLIC_FIREBASE_APP_ID`.
 
-### Preparacion de Variables
-Crear los archivos `.env` en la raiz y en `apps/web/.env` tomando como referencia `.env.example` (sin subir secretos al repositorio):
+## Comandos locales
 
 ```bash
-cp .env.example .env
-cp .env.example apps/web/.env
-```
+# API
+pip install -r apps/api/requirements.txt -r apps/api/requirements-dev.txt
+ruff check apps/api tests
+pytest --cov=apps/api/src/services --cov-fail-under=80 tests
 
-### Ejecucion en Local (Emuladores + Backend + Frontend)
-1. **Emuladores de Firebase (Auth + Firestore + UI en `http://127.0.0.1:4000`):**
-```bash
-npm run dev:firebase
-```
-2. **Backend Flask (`http://127.0.0.1:8000`):**
-```bash
-pip install -r apps/api/requirements.txt
-npm run dev:api
-```
-Verificacion de estado:
-```bash
-curl http://127.0.0.1:8000/api/v1/health
-```
-3. **Cargar datos semilla ficticios:**
-```bash
-# Semilla básica (1 curso y 9 preguntas en Firestore)
-python apps/api/scripts/seed_courses.py --teacher-uid mock-teacher-uid --teacher-name "Usuario Teacher"
-
-# Semilla completa R3 en Firebase Auth y Firestore (4 cursos, 36 reactivos seed, 5 cuentas demo e intentos diferenciados)
-python apps/api/scripts/seed_demo_r3.py
-```
-4. **Frontend Nuxt 4 (`http://localhost:3000`):**
-```bash
+# Web
 npm install
-npm run dev:web
-```
-
-### Ejecucion de Pruebas y Verificaciones
-Desde la raiz del proyecto (**50/50 pruebas aprobadas** en `pytest`):
-```bash
-python -m pytest tests -v
+npm run lint
 npm run typecheck
+npm test
 npm run build:web
 ```
 
----
+## Despliegue en Vercel
 
-## 7. Cuentas de Prueba Ficticias (Producción y Entorno Demo)
-
-Todas las cuentas demo están listas en producción (`https://aulamentor-ai-ferch.netlify.app/login`) o se pueden crear desde la pestaña **Registrarse**:
-
-| Rol | Cuenta Ficticia | Contraseña Demo | Perfil / Uso en Demo |
-|---|---|---|---|
-| **Docente** | `docente@aulamentor.test` | `Docente123!` | 4 cursos (`EDA-101`, `BD-201`, `WEB-301`, `PY-102`), 36 reactivos y analítica grupal |
-| **Alumno 1** | `alumno1@aulamentor.test` | `Alumno123!` | Perfil fuerte en *Arreglos y Listas* (`100%`) y refuerzo en *Árboles Binarios* (`22.22%`) |
-| **Alumno 2** | `alumno2@aulamentor.test` | `Alumno123!` | Perfil opuesto al Alumno 1 (`22.22%` en *Arreglos* y `100%` en *Árboles* y *Grafos*) |
-| **Alumno 3** | `alumno3@aulamentor.test` | `Alumno123!` | Múltiples intentos e historial con refuerzo manual asignado por el docente |
-| **Alumno 4** | `alumno4@aulamentor.test` | `Alumno123!` | Casos con bajo dominio para probar alertas grupales en `/teacher/analytics` |
-
-*(Los tokens `mock-teacher` / `mock-student` están restringidos únicamente a la suite automatizada de `pytest`, verificado en `tests/test_security_hardening.py`.)*
+1. **API (`aulamentor-api`):** importar `ferchoesty-max/aulamentor-ai-demo` con Root Directory `apps/api` (`apps/api/vercel.json` enruta hacia `api/index.py`).
+2. **Web (`aulamentor-ai`):** importar `ferchoesty-max/aulamentor-ai-demo` con Root Directory `apps/web` (`apps/web/vercel.json` genera `.output/public` con rewrite SPA).
+3. Actualizar `CORS_ORIGINS` en `aulamentor-api` con la URL pública de `aulamentor-ai`.

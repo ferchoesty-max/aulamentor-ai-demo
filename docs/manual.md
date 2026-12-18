@@ -4,15 +4,14 @@ Guía paso a paso para recorrer el sistema completo (prueba final: *dos alumnos 
 
 > Local: web `http://localhost:3000` · API `http://127.0.0.1:8000`.
 
-## 1. Cuentas de prueba (ficticias)
+## 1. Acceso de prueba (sin contraseñas en el repositorio)
 
-| Rol | Correo | Contraseña demo |
-|---|---|---|
-| Docente | `docente@aulamentor.test` | `Docente123!` |
-| Alumno 1 | `alumno1@aulamentor.test` | `Alumno123!` |
-| Alumno 2 | `alumno2@aulamentor.test` | `Alumno123!` |
+Con `DEMO_MODE=true` en la API y `NUXT_PUBLIC_DEMO_MODE=true` en el frontend, la pantalla `/login` muestra dos botones de acceso rápido que emiten tokens personalizados de Firebase Auth (`POST /api/v1/auth/demo`):
 
-Si una cuenta no existe en Firebase Auth, se crea desde `/login` con la pestaña **Crear cuenta** y se elige el rol (Docente o Estudiante). Solo un administrador puede tener rol `admin`; se asigna manualmente en Firestore (`users/<uid>.role`).
+- **Probar demo (Estudiante)** (`demo-student-aulamentor`)
+- **Probar demo (Docente)** (`demo-teacher-aulamentor`)
+
+Todo registro público en `/login` crea cuentas con rol `student`. Para obtener rol `teacher` hace falta un código válido en `TEACHER_INVITE_CODE` o asignación por un administrador (`admin`). Solo un administrador puede otorgar el rol `admin`.
 
 ## 2. Recorrido del docente (`docente@aulamentor.test`)
 
